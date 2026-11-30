@@ -1,0 +1,7 @@
+__pycache__/
+.scannerwork/
+.pytest_cache/
+.coverage
+coverage.xml
+flake8-report.txt
+.vscode/

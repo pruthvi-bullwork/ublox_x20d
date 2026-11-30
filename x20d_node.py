@@ -302,9 +302,9 @@ class X20DNode(Node):
             if self.do_configure:
                 self.configure(rx)
             for frame in rx.frames():
+                self.dispatch(*frame)
                 if not self.running:
                     return
-                self.dispatch(*frame)
 
     def dispatch(self, cls, mid, p):
         """Route one UBX frame to its handler."""
