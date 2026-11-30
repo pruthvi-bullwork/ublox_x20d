@@ -22,7 +22,11 @@ Run:   python3 x20d_node.py
 Params: port (auto), meas_ms (1000), nav_ratio (1), configure (true), save_to_flash (false),
         base_frame_id / rover_frame_id (base_link), heading_offset_deg (0.0), rel_timeout_s (2.0)
 """
-import glob, math, struct, threading, time
+import glob
+import math
+import struct
+import threading
+import time
 
 import rclpy
 import serial
@@ -83,32 +87,44 @@ class Rx:
         self.ser, self.buf = ser, bytearray()
 
     def frames(self, deadline=None):
+        """Yield (class, id, payload) for every valid UBX frame until the deadline."""
         while deadline is None or time.time() < deadline:
             self.buf += self.ser.read(self.ser.in_waiting or 1)
-            while True:
-                i = self.buf.find(b'\xB5\x62')
-                if i < 0:
-                    del self.buf[:-1]
-                    break
-                del self.buf[:i]
-                if len(self.buf) < 6:
-                    break
-                ln = struct.unpack_from('<H', self.buf, 4)[0]
-                if ln > 8192:
-                    del self.buf[:2]
-                    continue
-                if len(self.buf) < 8 + ln:
-                    break
-                f = bytes(self.buf[:8 + ln])
-                a = b = 0
-                for x in f[2:6 + ln]:
-                    a = (a + x) & 0xFF
-                    b = (b + a) & 0xFF
-                if f[-2] == a and f[-1] == b:
-                    del self.buf[:8 + ln]
-                    yield f[2], f[3], f[6:6 + ln]
-                else:
-                    del self.buf[:2]
+            frame = self._next_frame()
+            while frame is not None:
+                yield frame
+                frame = self._next_frame()
+
+    def _next_frame(self):
+        """Return the next complete, valid frame from the buffer, or None if more data is needed."""
+        while True:
+            i = self.buf.find(b'\xB5\x62')
+            if i < 0:
+                del self.buf[:-1]
+                return None
+            del self.buf[:i]
+            if len(self.buf) < 6:
+                return None
+            ln = struct.unpack_from('<H', self.buf, 4)[0]
+            if ln > 8192:
+                del self.buf[:2]
+                continue
+            if len(self.buf) < 8 + ln:
+                return None
+            f = bytes(self.buf[:8 + ln])
+            if checksum_ok(f):
+                del self.buf[:8 + ln]
+                return f[2], f[3], f[6:6 + ln]
+            del self.buf[:2]
+
+
+def checksum_ok(frame):
+    """Check the UBX Fletcher checksum of a complete frame (header included)."""
+    a = b = 0
+    for x in frame[2:-2]:
+        a = (a + x) & 0xFF
+        b = (b + a) & 0xFF
+    return frame[-2] == a and frame[-1] == b
 
 
 # ----------------------------- UBX payload decoding -----------------------------
@@ -184,7 +200,10 @@ class X20DNode(Node):
         self.declare_parameter('rover_frame_id', 'base_link')
         self.declare_parameter('heading_offset_deg', 0.0)
         self.declare_parameter('rel_timeout_s', 2.0)
-        gp = lambda n: self.get_parameter(n).value
+
+        def gp(name):
+            return self.get_parameter(name).value
+
         self.base_frame, self.rover_frame = gp('base_frame_id'), gp('rover_frame_id')
         self.rel_timeout_ms = int(gp('rel_timeout_s') * 1000)
 
@@ -262,6 +281,7 @@ class X20DNode(Node):
             f"({1000 / (meas * nav):g} Hz). Publishing /gps/* (antenna 1) + /rover/* (antenna 2).")
 
     def run(self):
+        """Serial thread: find the receiver, configure it, stream, reconnect on errors."""
         while self.running and rclpy.ok():
             port = self.find_port()
             if not port:
@@ -269,21 +289,29 @@ class X20DNode(Node):
                 time.sleep(2)
                 continue
             try:
-                with serial.Serial(port, 38400, timeout=0.2) as ser:
-                    rx = Rx(ser)
-                    self.get_logger().info(f'Opened {port}')
-                    if self.do_configure:
-                        self.configure(rx)
-                    for cls, mid, p in rx.frames():
-                        if not self.running:
-                            return
-                        if (cls, mid) == (0x01, 0x07) and len(p) >= 92:
-                            self.on_pvt(parse_pvt(p))
-                        elif (cls, mid) == (0x01, 0x45) and len(p) >= 60:
-                            self.on_heading(parse_daheading(p))
+                self.stream(port)
             except (serial.SerialException, OSError) as ex:
                 self.get_logger().error(f'Serial error: {ex} – reconnecting in 2 s')
                 time.sleep(2)
+
+    def stream(self, port):
+        """Open the port, optionally configure the receiver, then dispatch frames until stopped."""
+        with serial.Serial(port, 38400, timeout=0.2) as ser:
+            rx = Rx(ser)
+            self.get_logger().info(f'Opened {port}')
+            if self.do_configure:
+                self.configure(rx)
+            for frame in rx.frames():
+                if not self.running:
+                    return
+                self.dispatch(*frame)
+
+    def dispatch(self, cls, mid, p):
+        """Route one UBX frame to its handler."""
+        if (cls, mid) == (0x01, 0x07) and len(p) >= 92:
+            self.on_pvt(parse_pvt(p))
+        elif (cls, mid) == (0x01, 0x45) and len(p) >= 60:
+            self.on_heading(parse_daheading(p))
 
     # ------------- message building -------------
     def stamp(self, msg, frame):
