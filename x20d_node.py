@@ -30,16 +30,20 @@ import threading
 import time
 
 import rclpy
-import serial
 from rclpy.node import Node
 from rclpy.qos import (
+    DurabilityPolicy,
+    HistoryPolicy,
     QoSProfile,
     ReliabilityPolicy,
-    HistoryPolicy,
-    DurabilityPolicy,
 )
+
 from sensor_msgs.msg import NavSatFix, NavSatStatus
+
+import serial
+
 from std_msgs.msg import String
+
 from ublox_ubx_msgs.msg import UBXNavPVT, UBXNavRelPosNED
 
 # ------------------------- receiver configuration -------------------------
@@ -185,49 +189,49 @@ def parse_pvt(p):
         mag_dec,
         mag_acc,
     ) = v
-    return dict(
-        itow=itow,
-        year=year,
-        month=month,
-        day=day,
-        hour=hour,
-        min=minute,
-        sec=sec,
-        valid_date=bool(valid & 1),
-        valid_time=bool(valid & 2),
-        fully_resolved=bool(valid & 4),
-        valid_mag=bool(valid & 8),
-        t_acc=t_acc,
-        nano=nano,
-        fix_type=fix_type,
-        gnss_fix_ok=bool(flags & 1),
-        diff_soln=bool(flags & 2),
-        psm=(flags >> 2) & 7,
-        head_veh_valid=bool(flags & 0x20),
-        carr=(flags >> 6) & 3,
-        confirmed_avail=bool(flags2 & 0x20),
-        confirmed_date=bool(flags2 & 0x40),
-        confirmed_time=bool(flags2 & 0x80),
-        num_sv=num_sv,
-        lon=lon,
-        lat=lat,
-        height=height,
-        hmsl=hmsl,
-        h_acc=h_acc,
-        v_acc=v_acc,
-        vel_n=vel_n,
-        vel_e=vel_e,
-        vel_d=vel_d,
-        g_speed=g_speed,
-        head_mot=head_mot,
-        s_acc=s_acc,
-        head_acc=head_acc,
-        p_dop=p_dop,
-        invalid_llh=bool(flags3 & 1),
-        head_veh=head_veh,
-        mag_dec=mag_dec,
-        mag_acc=mag_acc,
-    )
+    return {
+        'itow': itow,
+        'year': year,
+        'month': month,
+        'day': day,
+        'hour': hour,
+        'min': minute,
+        'sec': sec,
+        'valid_date': bool(valid & 1),
+        'valid_time': bool(valid & 2),
+        'fully_resolved': bool(valid & 4),
+        'valid_mag': bool(valid & 8),
+        't_acc': t_acc,
+        'nano': nano,
+        'fix_type': fix_type,
+        'gnss_fix_ok': bool(flags & 1),
+        'diff_soln': bool(flags & 2),
+        'psm': (flags >> 2) & 7,
+        'head_veh_valid': bool(flags & 0x20),
+        'carr': (flags >> 6) & 3,
+        'confirmed_avail': bool(flags2 & 0x20),
+        'confirmed_date': bool(flags2 & 0x40),
+        'confirmed_time': bool(flags2 & 0x80),
+        'num_sv': num_sv,
+        'lon': lon,
+        'lat': lat,
+        'height': height,
+        'hmsl': hmsl,
+        'h_acc': h_acc,
+        'v_acc': v_acc,
+        'vel_n': vel_n,
+        'vel_e': vel_e,
+        'vel_d': vel_d,
+        'g_speed': g_speed,
+        'head_mot': head_mot,
+        's_acc': s_acc,
+        'head_acc': head_acc,
+        'p_dop': p_dop,
+        'invalid_llh': bool(flags3 & 1),
+        'head_veh': head_veh,
+        'mag_dec': mag_dec,
+        'mag_acc': mag_acc,
+    }
 
 
 def parse_daheading(p):
@@ -235,24 +239,24 @@ def parse_daheading(p):
     itow, n, e, d, length, hdg = struct.unpack_from('<IiiiIi', p, 4)
     acc_n, acc_e, acc_d, acc_len, acc_hdg = struct.unpack_from('<IIIII', p, 32)
     f = struct.unpack_from('<I', p, 56)[0]
-    return dict(
-        itow=itow,
-        n=n,
-        e=e,
-        d=d,
-        length=length,
-        heading=hdg,
-        acc_n=acc_n,
-        acc_e=acc_e,
-        acc_d=acc_d,
-        acc_len=acc_len,
-        acc_hdg=acc_hdg,
-        gnss_fix_ok=bool(f & 1),
-        diff_soln=bool(f & 2),
-        rel_valid=bool(f & 4),
-        carr=(f >> 3) & 3,
-        hdg_valid=bool(f & 0x40),
-    )
+    return {
+        'itow': itow,
+        'n': n,
+        'e': e,
+        'd': d,
+        'length': length,
+        'heading': hdg,
+        'acc_n': acc_n,
+        'acc_e': acc_e,
+        'acc_d': acc_d,
+        'acc_len': acc_len,
+        'acc_hdg': acc_hdg,
+        'gnss_fix_ok': bool(f & 1),
+        'diff_soln': bool(f & 2),
+        'rel_valid': bool(f & 4),
+        'carr': (f >> 3) & 3,
+        'hdg_valid': bool(f & 0x40),
+    }
 
 
 def cm_hp(mm):
@@ -422,8 +426,8 @@ class X20DNode(Node):
             )
             if key >> 16 == 0x1031:
                 time.sleep(0.8)  # signal change restarts the GNSS engine
-        meas = dict((k, v) for k, v, _ in self.config)[KEY_MEAS]
-        nav = dict((k, v) for k, v, _ in self.config)[KEY_NAV]
+        meas = {k: v for k, v, _ in self.config}[KEY_MEAS]
+        nav = {k: v for k, v, _ in self.config}[KEY_NAV]
         self.get_logger().info(
             f'X20D node ready. {changed} key(s) changed. '
             f'CFG-RATE meas={meas}ms nav={nav} ({1000 / (meas * nav):g} Hz). '
