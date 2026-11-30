@@ -4,4 +4,4 @@ __pycache__/
 .coverage
 coverage.xml
 flake8-report.txt
-.vscode/
+build/

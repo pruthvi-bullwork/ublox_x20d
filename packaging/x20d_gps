@@ -1,0 +1,3 @@
+#!/bin/sh
+# Launcher for the ZED-X20D GPS node. Source ROS 2 and the workspace first.
+exec python3 /opt/ublox_x20d/x20d_node.py "$@"

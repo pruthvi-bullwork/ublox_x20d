@@ -88,18 +88,28 @@ class _Logger:
     def __init__(self):
         """Start with no recorded lines."""
         self.lines = []
+        self.site_level = {}
+
+    def _record(self, level, msg):
+        """Record a line; like rclpy, one call site may use one level."""
+        frame = sys._getframe(2)
+        site = (frame.f_code.co_filename, frame.f_lineno)
+        if self.site_level.setdefault(site, level) != level:
+            raise ValueError(
+                'Logger severity cannot be changed between calls.')
+        self.lines.append((level, msg))
 
     def info(self, msg):
         """Record an info line."""
-        self.lines.append(('info', msg))
+        self._record('info', msg)
 
     def warn(self, msg):
         """Record a warning line."""
-        self.lines.append(('warn', msg))
+        self._record('warn', msg)
 
     def error(self, msg):
         """Record an error line."""
-        self.lines.append(('error', msg))
+        self._record('error', msg)
 
 
 class _Time:

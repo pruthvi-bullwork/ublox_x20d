@@ -421,9 +421,10 @@ class X20DNode(Node):
                 for b, n in ((L_RAM, 'RAM'), (L_FLASH, 'FLASH'))
                 if layers & b
             )
-            (self.get_logger().info if ok else self.get_logger().error)(
-                f"CFG {name} = {val} [{where}] {'ACK' if ok else 'NAK'}"
-            )
+            if ok:
+                self.get_logger().info(f'CFG {name} = {val} [{where}] ACK')
+            else:
+                self.get_logger().error(f'CFG {name} = {val} [{where}] NAK')
             if key >> 16 == 0x1031:
                 time.sleep(0.8)  # signal change restarts the GNSS engine
         meas = {k: v for k, v, _ in self.config}[KEY_MEAS]

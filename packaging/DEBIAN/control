@@ -1,0 +1,10 @@
+Package: ublox-x20d
+Version: 1.0.2
+Section: misc
+Priority: optional
+Architecture: all
+Maintainer: Bullwork Mobility <pruthvi@bullworkmobility.com>
+Depends: python3
+Description: ZED-X20D GPS node (position + dual-antenna heading) for ROS 2
+ Installs the ZED-X20D ROS 2 node and the x20d_gps launcher.
+ Needs a sourced ROS 2 environment, ublox_ubx_msgs and pyserial.

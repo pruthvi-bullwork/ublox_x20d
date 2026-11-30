@@ -24,15 +24,21 @@ nodes and publishes on the same topics, so the EKF and the rest of the robot wor
 
 ## Running
 
-Runs automatically at boot through supervisor (`x20d_gps.conf`).
-
 ```bash
-sudo supervisorctl status x20d_gps     # check it is running
-sudo supervisorctl restart x20d_gps    # restart
-tail -f /home/bullwork/x20d_gps.log    # view log
+source /opt/ros/humble/setup.bash && source ~/acu_platform/install/setup.bash
+python3 x20d_node.py                       # from the repo
+x20d_gps                                   # after installing the .deb
 ```
 
-Manual run: `python3 x20d_node.py`
+## Development
+
+```bash
+python3 -m pytest -q --cov=x20d_node       # unit tests (no ROS or hardware needed)
+flake8 .                                   # must print nothing
+./build_deb.sh                             # -> build/ublox-x20d_<version>_all.deb
+```
+
+Bump `Version:` in `packaging/DEBIAN/control` before building a new package.
 
 ## Notes
 
