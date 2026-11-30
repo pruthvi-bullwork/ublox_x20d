@@ -5,9 +5,12 @@ import types
 
 
 class _Header:
+    """Stand-in for std_msgs/Header."""
+
     def __init__(self):
+        """Create an empty header."""
         self.stamp = None
-        self.frame_id = ""
+        self.frame_id = ''
 
 
 class _Sub:
@@ -15,9 +18,12 @@ class _Sub:
 
 
 class _Msg:
+    """Base class for stub ROS messages."""
+
     _nested = ()
 
     def __init__(self, **kwargs):
+        """Create nested fields and apply keyword values."""
         self.header = _Header()
         for name in self._nested:
             setattr(self, name, _Sub())
@@ -26,6 +32,8 @@ class _Msg:
 
 
 class NavSatStatus(_Msg):
+    """Stub of sensor_msgs/NavSatStatus."""
+
     STATUS_NO_FIX = -1
     STATUS_FIX = 0
     STATUS_SBAS_FIX = 1
@@ -37,85 +45,122 @@ class NavSatStatus(_Msg):
 
 
 class NavSatFix(_Msg):
+    """Stub of sensor_msgs/NavSatFix."""
+
     COVARIANCE_TYPE_DIAGONAL_KNOWN = 2
-    _nested = ("status",)
+    _nested = ('status',)
 
 
 class String(_Msg):
+    """Stub of std_msgs/String."""
+
     pass
 
 
 class UBXNavPVT(_Msg):
-    _nested = ("gps_fix", "psm", "carr_soln")
+    """Stub of ublox_ubx_msgs/UBXNavPVT."""
+
+    _nested = ('gps_fix', 'psm', 'carr_soln')
 
 
 class UBXNavRelPosNED(_Msg):
-    _nested = ("carr_soln",)
+    """Stub of ublox_ubx_msgs/UBXNavRelPosNED."""
+
+    _nested = ('carr_soln',)
 
 
 class FakePublisher:
+    """Publisher that records every published message."""
+
     def __init__(self, topic):
+        """Remember the topic name."""
         self.topic = topic
         self.msgs = []
 
     def publish(self, msg):
+        """Record a published message."""
         self.msgs.append(msg)
 
 
 class _Logger:
+    """Logger that records every line."""
+
     def __init__(self):
+        """Start with no recorded lines."""
         self.lines = []
 
     def info(self, msg):
-        self.lines.append(("info", msg))
+        """Record an info line."""
+        self.lines.append(('info', msg))
 
     def warn(self, msg):
-        self.lines.append(("warn", msg))
+        """Record a warning line."""
+        self.lines.append(('warn', msg))
 
     def error(self, msg):
-        self.lines.append(("error", msg))
+        """Record an error line."""
+        self.lines.append(('error', msg))
 
 
 class _Time:
+    """Stand-in for rclpy Time."""
+
     def to_msg(self):
+        """Return a dummy time stamp."""
         return 0
 
 
 class _Clock:
+    """Stand-in for rclpy Clock."""
+
     def now(self):
+        """Return a dummy time."""
         return _Time()
 
 
 class _Param:
+    """Stand-in for rclpy Parameter."""
+
     def __init__(self, value):
+        """Store the parameter value."""
         self.value = value
 
 
 class Node:
+    """Minimal stand-in for rclpy.node.Node."""
+
     def __init__(self, name):
+        """Create an empty parameter table and logger."""
         self._params = {}
         self._logger = _Logger()
 
     def declare_parameter(self, name, value):
+        """Store a parameter default."""
         self._params[name] = value
 
     def get_parameter(self, name):
+        """Return a declared parameter."""
         return _Param(self._params[name])
 
     def get_logger(self):
+        """Return the recording logger."""
         return self._logger
 
     def get_clock(self):
+        """Return the dummy clock."""
         return _Clock()
 
     def create_publisher(self, _type, topic, _qos):
+        """Return a recording publisher."""
         return FakePublisher(topic)
 
     def destroy_node(self):
+        """Do nothing."""
         pass
 
 
 def _module(name, **attrs):
+    """Create a stub module and register it in sys.modules."""
     mod = types.ModuleType(name)
     mod.__dict__.update(attrs)
     sys.modules[name] = mod
@@ -123,25 +168,25 @@ def _module(name, **attrs):
 
 
 rclpy = _module(
-    "rclpy",
+    'rclpy',
     ok=lambda: True,
     init=lambda: None,
     shutdown=lambda: None,
     spin=lambda node: None,
 )
-rclpy.node = _module("rclpy.node", Node=Node)
+rclpy.node = _module('rclpy.node', Node=Node)
 rclpy.qos = _module(
-    "rclpy.qos",
+    'rclpy.qos',
     QoSProfile=lambda **kw: kw,
     ReliabilityPolicy=types.SimpleNamespace(RELIABLE=1, BEST_EFFORT=2),
     HistoryPolicy=types.SimpleNamespace(KEEP_LAST=1),
     DurabilityPolicy=types.SimpleNamespace(VOLATILE=2),
 )
-_module("sensor_msgs")
-_module("sensor_msgs.msg", NavSatFix=NavSatFix, NavSatStatus=NavSatStatus)
-_module("std_msgs")
-_module("std_msgs.msg", String=String)
-_module("ublox_ubx_msgs")
+_module('sensor_msgs')
+_module('sensor_msgs.msg', NavSatFix=NavSatFix, NavSatStatus=NavSatStatus)
+_module('std_msgs')
+_module('std_msgs.msg', String=String)
+_module('ublox_ubx_msgs')
 _module(
-    "ublox_ubx_msgs.msg", UBXNavPVT=UBXNavPVT, UBXNavRelPosNED=UBXNavRelPosNED
+    'ublox_ubx_msgs.msg', UBXNavPVT=UBXNavPVT, UBXNavRelPosNED=UBXNavRelPosNED
 )
